@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Job Scraper</title>
+    <style>
+      :root {
+        --bg: #0b0c0f;
+        --panel: #11131a;
+        --panel-2: #0e1016;
+        --text: #e7e9ee;
+        --muted: #a3a8b6;
+        --accent: #4ea1ff;
+        --border: #1c2030;
+        --row-alt: #0f121a;
+      }
+      html, body { height: 100%; }
+      body {
+        background: radial-gradient(1200px 800px at 20% -10%, #121424 0%, #0b0c0f 60%) no-repeat var(--bg);
+        color: var(--text);
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+        margin: 0;
+      }
+      .container { max-width: 1200px; margin: 0 auto; padding: 24px 20px 40px; }
+      header { display:flex; align-items:center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+      h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+      .panel {
+        background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      }
+      form.search { display:flex; gap: 10px; padding: 12px; align-items:center; }
+      input[type=text] {
+        flex: 1; padding: 10px 12px; font-size: 15px; color: var(--text);
+        background: #0c0e15; border: 1px solid var(--border); border-radius: 8px; outline: none;
+      }
+      input[type=text]::placeholder { color: #7d8396; }
+      button, .btn { padding: 10px 14px; font-size: 14px; cursor: pointer; color: var(--text); background: #15192a; border: 1px solid var(--border); border-radius: 8px; }
+      button:hover, .btn:hover { background: #1b2033; border-color: #2a3148; }
+      .muted { color: var(--muted); font-size: 13px; }
+      .error { color: #ff6b6b; background:#2a1315; border:1px solid #40181b; padding:8px 10px; border-radius:8px; margin-bottom: 12px; }
+
+      /* Table styling */
+      .table-wrap { overflow: auto; border-radius: 10px; border:1px solid var(--border); }
+      table { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--panel); }
+      thead th { position: sticky; top: 0; z-index: 2; background: #141827; color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing:.6px; }
+      th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+      tbody tr:nth-child(even) { background: var(--row-alt); }
+      tbody tr:hover { background: #151a27; }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      .col-title { width: 34%; }
+      .col-company { width: 14%; }
+      .col-location { width: 18%; }
+      .col-type { width: 12%; }
+      .col-req { width: 22%; }
+      .nowrap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .req { white-space: pre-wrap; word-break: break-word; }
+      .see-more { display:inline-block; margin-top:6px; padding:4px 8px; font-size:12px; color:#b9c3e6; background:#0f1322; border:1px solid #20263b; border-radius:6px; cursor:pointer; }
+      .see-more:hover { background:#151b2d; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Job Search (Amazon, Meta, Walmart)</h1>
+        {% if q %}
+          <a class="btn" href="{{ url_for('download_csv', q=q) }}">Download CSV</a>
+        {% endif %}
+      </header>
+
+      {% if error %}
+        <div class="error">{{ error }}</div>
+      {% endif %}
+
+      <div class="panel">
+        <form class="search" method="get" action="/">
+          <input type="text" name="q" placeholder="Enter job title (e.g., data engineer)" value="{{ q }}" />
+          <button type="submit">Search</button>
+        </form>
+      </div>
+
+    {% if q and not results %}
+      <div class="muted" style="margin:12px 2px;">No results found yet.</div>
+    {% endif %}
+
+    {% if results %}
+      <div class="table-wrap panel" style="margin-top:12px;">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-title">Title</th>
+              <th class="col-company nowrap">Company</th>
+              <th class="col-location">Location</th>
+              <th class="col-type nowrap">Job Type</th>
+              <th class="col-req">Requirements</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in results %}
+              <tr>
+                <td>
+                  {% if r.url %}
+                    <a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.title }}</a>
+                  {% else %}
+                    {{ r.title }}
+                  {% endif %}
+                </td>
+                <td class="nowrap">{{ r.company }}</td>
+                <td class="muted nowrap">{{ r.location }}</td>
+                <td class="muted nowrap">{{ r.job_type }}</td>
+                <td>
+                  <div class="req">{{ r.requirements }}</div>
+                  <button type="button" class="see-more" hidden>See more</button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+
+      <div class="row muted" style="margin-top: 10px;">
+        <small>Tip: Results are best-effort from public career sites; some entries may be missing details if a site blocks non-browser requests.</small>
+      </div>
+    </div>
+
+    <script>
+      (function() {
+        const LIMIT = 500; // characters before collapsing
+        document.querySelectorAll('td .req').forEach(function(el) {
+          const btn = el.parentElement.querySelector('.see-more');
+          if (!btn) return;
+          const full = (el.textContent || '').trim();
+          if (!full || full.length <= LIMIT) {
+            btn.hidden = true;
+            return;
+          }
+          const truncated = full.slice(0, LIMIT).trimEnd() + '…';
+          el.textContent = truncated;
+          btn.hidden = false;
+          btn.addEventListener('click', function() {
+            const expanded = btn.getAttribute('data-expanded') === '1';
+            if (expanded) {
+              el.textContent = truncated;
+              btn.textContent = 'See more';
+              btn.setAttribute('data-expanded', '0');
+            } else {
+              el.textContent = full;
+              btn.textContent = 'See less';
+              btn.setAttribute('data-expanded', '1');
+            }
+          });
+        });
+      })();
+    </script>
+  </body>
+  </html>
